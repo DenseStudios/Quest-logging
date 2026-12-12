@@ -20,12 +20,19 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Install dependencies
-        run: npm install
-
-      - name: Add Android platform
+      - name: Prepare web files
         run: |
-          if [ ! -d android ]; then npx cap add android; fi
+          mkdir -p www
+          if [ -f index.html ]; then cp index.html www/index.html
+          elif [ -f questlog.html ]; then cp questlog.html www/index.html
+          else echo "No index.html or questlog.html in repo"; exit 1; fi
+
+      - name: Create Capacitor project
+        run: |
+          npm init -y
+          npm install @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap init "Questlog" "com.densestudios.questlog" --web-dir www
+          npx cap add android
 
       - name: Lock portrait
         run: |
