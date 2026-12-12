@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Questlog – a to-do list that pays XP</title>
+<meta name="claude:search" content="A gamified to-do list. Add tasks, pick a difficulty, and earn XP when you finish them. A bar fills up and you level up. Looks bold and playful with a blue background and yellow XP bar. Similar to habit RPG trackers.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:dark; --bg:#0a0705; --panel:#1d140e; --ink:#f3e8dc; --muted:#a58b74; --line:#38281c;
+  --xp:#e0a05a; --xp-ink:#2a1608; --easy:#8fb573; --med:#d9a441; --hard:#d65a3a;
+  box-sizing:border-box; padding-top:env(safe-area-inset-top,0px); padding-bottom:env(safe-area-inset-bottom,0px);
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){--bg:#0a0705;--panel:#1d140e;--ink:#f3e8dc;--muted:#a58b74;--line:#38281c;--xp-ink:#2a1608}
+}
+:root[data-theme="dark"]{--bg:#0a0705;--panel:#1d140e;--ink:#f3e8dc;--muted:#a58b74;--line:#38281c;--xp-ink:#2a1608}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "DM Sans",system-ui,sans-serif;min-height:100vh}
+main{max-width:560px;margin:0 auto;padding:20px 16px 60px}
+.hero{color:#fff;display:flex;align-items:center;gap:16px;margin-bottom:14px}
+.lvl{flex:none;width:84px;height:84px;border-radius:50%;background:var(--xp);color:var(--xp-ink);display:grid;place-items:center;text-align:center;font:800 34px/1 "Bricolage Grotesque",sans-serif;box-shadow:0 0 0 5px rgba(255,255,255,.25)}
+.lvl small{display:block;font:700 12px/1 "DM Sans",sans-serif;margin-bottom:2px}
+.lvl.pop{animation:pop .6s}
+@keyframes pop{30%{transform:scale(1.25) rotate(-6deg)}100%{transform:none}}
+.hero h1{margin:0;font:800 30px/1.05 "Bricolage Grotesque",sans-serif}
+.hero p{margin:4px 0 0;opacity:.85;font-size:14px}
+.bar{height:18px;background:rgba(255,255,255,.22);border-radius:99px;overflow:hidden;position:relative}
+.bar i{display:block;height:100%;width:0;background:var(--xp);border-radius:99px;transition:width .5s cubic-bezier(.2,.9,.3,1.2)}
+.barnote{display:flex;justify-content:space-between;color:#fff;font-size:13px;margin:6px 2px 18px;font-weight:500}
+.panel{background:var(--panel);border-radius:20px;padding:16px}
+form{display:flex;flex-direction:column;gap:10px;padding-bottom:14px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.row{display:flex;gap:8px}
+input[type=text]{flex:1;min-width:0;font:inherit;color:var(--ink);background:transparent;border:2px solid var(--line);border-radius:12px;padding:11px 12px}
+input[type=text]:focus{outline:3px solid var(--xp);border-color:transparent}
+.add{font:700 15px "DM Sans",sans-serif;background:var(--ink);color:var(--panel);border:0;border-radius:12px;padding:0 18px;cursor:pointer}
+.diff{display:flex;gap:6px}
+.diff label{flex:1;cursor:pointer}
+.diff input{position:absolute;opacity:0}
+.diff span{display:block;text-align:center;padding:8px 4px;border-radius:10px;border:2px solid var(--line);font-size:14px;font-weight:500}
+.diff input:checked+span{border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,transparent);font-weight:700}
+.diff input:focus-visible+span{outline:3px solid var(--xp)}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid var(--line);position:relative}
+li:last-child{border-bottom:0}
+.chk{flex:none;width:28px;height:28px;border-radius:9px;border:2px solid var(--c);background:transparent;cursor:pointer;color:#fff;font:800 16px/1 sans-serif;display:grid;place-items:center;padding:0}
+li.done .chk{background:var(--c)}
+.chk:focus-visible,.del:focus-visible,.add:focus-visible{outline:3px solid var(--xp);outline-offset:2px}
+.txt{flex:1;min-width:0;overflow-wrap:anywhere}
+li.done .txt{text-decoration:line-through;color:var(--muted)}
+.tag{flex:none;font-weight:700;font-size:13px;color:var(--c)}
+.del{flex:none;border:0;background:none;color:var(--muted);font-size:20px;cursor:pointer;padding:2px 6px;line-height:1}
+.empty{color:var(--muted);text-align:center;padding:26px 8px 12px}
+.float{position:fixed;font:800 22px "Bricolage Grotesque",sans-serif;color:var(--xp);text-shadow:0 2px 0 rgba(0,0,0,.35);pointer-events:none;animation:up 1s forwards;z-index:5}
+@keyframes up{to{transform:translateY(-70px);opacity:0}}
+.banner{position:fixed;inset:0;display:none;place-items:center;background:rgba(10,6,3,.8);z-index:9;text-align:center;color:#fff;padding:20px}
+.banner.on{display:grid}
+.banner div{font:800 56px/1 "Bricolage Grotesque",sans-serif}
+.banner p{margin:10px 0 18px;font-size:18px}
+.banner button{font:700 16px "DM Sans";border:0;border-radius:12px;padding:12px 26px;background:var(--xp);color:var(--xp-ink);cursor:pointer}
+.reset{display:block;margin:18px auto 0;background:none;border:0;color:#fff;opacity:.7;font:inherit;font-size:13px;text-decoration:underline;cursor:pointer}
+.ranks h2{margin:0 0 6px;font:800 20px "Bricolage Grotesque",sans-serif}
+.ranks li{padding:9px 0;color:var(--muted)}
+.ranks li.got{color:var(--ink)}
+.ranks li.me{color:var(--xp-ink);background:var(--xp);border-radius:12px;padding:9px 12px;margin:2px -4px;font-weight:700;border-bottom:0}
+.ranks .nm{flex:1;font-weight:700}
+.ranks .lv{font-size:13px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+  <div class="hero">
+    <div class="lvl" id="lvl"><span><small>LEVEL</small><b id="lvlN">1</b></span></div>
+    <div><h1>Questlog</h1><p>Rank: <b id="rank"></b></p></div>
+  </div>
+  <div class="bar" role="progressbar" aria-label="XP to next level"><i id="fill"></i></div>
+  <div class="barnote"><span id="xpNow">0 XP</span><span id="xpNext"></span></div>
+
+  <section class="panel">
+    <form id="f">
+      <div class="row">
+        <input type="text" id="t" placeholder="What’s your next quest?" maxlength="120" aria-label="New task" autocomplete="off">
+        <button class="add" type="submit">Add quest</button>
+      </div>
+      <div class="diff" role="radiogroup" aria-label="Difficulty">
+        <label style="--c:var(--easy)"><input type="radio" name="d" value="10"><span>Easy · 10 XP</span></label>
+        <label style="--c:var(--med)"><input type="radio" name="d" value="25" checked><span>Medium · 25 XP</span></label>
+        <label style="--c:var(--hard)"><input type="radio" name="d" value="50"><span>Hard · 50 XP</span></label>
+      </div>
+    </form>
+    <ul id="list"></ul>
+  </section>
+  <section class="panel ranks" style="margin-top:16px">
+    <h2>Ranks</h2>
+    <ul id="ladder"></ul>
+  </section>
+  <button class="reset" id="reset">Reset all progress</button>
+</main>
+
+<div class="banner" id="banner" role="dialog" aria-live="assertive">
+  <section><div>Level <span id="bn">2</span>!</div><p id="bp">Nice work. Keep the streak going.</p><button id="ok">Keep going</button></section>
+</div>
+
+<script>
+var KEY='questlog-v1', S={tasks:[],xp:0};
+try{var raw=localStorage.getItem(KEY); if(raw) S=JSON.parse(raw);}catch(e){}
+var cloud=null,pushT=null;
+function push(){if(!cloud)return;clearTimeout(pushT);pushT=setTimeout(function(){cloud.set({tasks:S.tasks,xp:S.xp}).catch(function(){})},400)}
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){} push();}
+function need(l){return 100+(l-1)*50}
+var RANKS=[[1,'Rookie'],[3,'Squire'],[5,'Knight'],[8,'Champion'],[12,'Warlord'],[17,'Legend'],[25,'Mythic']];
+function rankIdx(l){var r=0;RANKS.forEach(function(k,i){if(l>=k[0])r=i});return r}
+function calc(){var l=1,x=S.xp;while(x>=need(l)){x-=need(l);l++}return{l:l,x:x,n:need(l)}}
+var $=function(i){return document.getElementById(i)};
+var colors={10:'var(--easy)',25:'var(--med)',50:'var(--hard)'};
+function esc(s){var d=document.createElement('div');d.textContent=s;return d.innerHTML}
+
+function render(){
+  var c=calc();
+  $('lvlN').textContent=c.l;
+  var ri=rankIdx(c.l);
+  $('rank').textContent=RANKS[ri][1];
+  $('ladder').innerHTML=RANKS.map(function(k,i){
+    return '<li class="'+(i==ri?'me':i<ri?'got':'')+'"><span class="nm">'+k[1]+'</span><span class="lv">'+(i==ri?'You · ':'')+'Level '+k[0]+'+</span></li>';
+  }).join('');
+  $('fill').style.width=(c.x/c.n*100)+'%';
+  $('xpNow').textContent=S.xp+' XP total';
+  $('xpNext').textContent=(c.n-c.x)+' XP to level '+(c.l+1);
+  $('list').innerHTML=S.tasks.length?S.tasks.slice().sort(function(a,b){return a.d-b.d}).map(function(t){
+    return '<li class="'+(t.done?'done':'')+'" style="--c:'+colors[t.d]+'">'+
+      '<button class="chk" data-id="'+t.id+'" aria-label="'+(t.done?'Mark not done':'Complete quest')+'">'+(t.done?'✓':'')+'</button>'+
+      '<span class="txt">'+esc(t.text)+'</span><span class="tag">+'+t.d+'</span>'+
+      '<button class="del" data-del="'+t.id+'" aria-label="Delete quest">×</button></li>';
+  }).join(''):'<li class="empty" style="display:block">No quests yet. Add one above and finish it to earn XP.</li>';
+}
+
+function floatXP(el,txt){
+  var r=el.getBoundingClientRect(),f=document.createElement('div');
+  f.className='float';f.textContent=txt;f.style.left=(r.left+4)+'px';f.style.top=(r.top-6)+'px';
+  document.body.appendChild(f);setTimeout(function(){f.remove()},1000);
+}
+
+$('f').addEventListener('submit',function(e){
+  e.preventDefault();
+  var v=$('t').value.trim(); if(!v)return;
+  var d=+document.querySelector('input[name=d]:checked').value;
+  S.tasks.unshift({id:Date.now(),text:v,d:d,done:false});
+  $('t').value='';save();render();
+});
+
+$('list').addEventListener('click',function(e){
+  var b=e.target.closest('button'); if(!b)return;
+  if(b.dataset.del){S.tasks=S.tasks.filter(function(t){return t.id!=b.dataset.del});save();render();return}
+  var t=S.tasks.find(function(t){return t.id==b.dataset.id}); if(!t)return;
+  var before=calc().l;
+  if(!t.done){t.done=true;S.xp+=t.d;floatXP(b,'+'+t.d+' XP')}
+  else{t.done=false;S.xp=Math.max(0,S.xp-t.d);floatXP(b,'−'+t.d+' XP')}
+  save();render();
+  var after=calc().l;
+  if(after>before){$('bn').textContent=after;$('bp').textContent=rankIdx(after)>rankIdx(before)?'New rank: '+RANKS[rankIdx(after)][1]+'!':'You’re a '+RANKS[rankIdx(after)][1]+'. Keep going.';$('banner').classList.add('on');$('ok').focus();$('lvl').classList.remove('pop');void $('lvl').offsetWidth;$('lvl').classList.add('pop')}
+});
+
+$('ok').onclick=function(){$('banner').classList.remove('on')};
+$('reset').onclick=function(){
+  if($('reset').dataset.sure){S={tasks:[],xp:0};save();render();$('reset').textContent='Reset all progress';delete $('reset').dataset.sure}
+  else{$('reset').dataset.sure=1;$('reset').textContent='Tap again to erase all tasks and XP'}
+};
+render();
+(async function(){
+  try{
+    var user=await claude.use('user'),db=await claude.use('db');
+    if(!user||!db)return;
+    var id=await user.id();
+    var ref=db.doc('data/users/'+id+'/state');
+    var snap=await ref.get();
+    if(!snap.exists&&snap.metadata&&snap.metadata.fromCache)return;
+    if(snap.exists){
+      var d=JSON.parse(JSON.stringify(snap.data()));
+      S={tasks:d.tasks||[],xp:d.xp||0};
+      try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}
+      render();
+    }
+    cloud=ref;
+    if(!snap.exists)push();
+  }catch(e){}
+})();
+</script>
+</body>
+</html>
